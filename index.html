@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memeriksa Jawaban Kiri–Kanan VLM | Dina Al Fatihah Nur Fauziah</title>
+<meta name="author" content="Dina Al Fatihah Nur Fauziah">
+<meta name="description" content="UAS Computer Vision: memeriksa jawaban kiri/kanan Qwen2.5-VL dengan posisi objek dari Grounding DINO.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Carlito:wght@400;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <p class="nama"><b>Dina Al Fatihah Nur Fauziah - 251012000067</b><span>S-2 Magister Teknik Informatika Universitas Pamulang</span></p>
+  <nav aria-label="Menu utama">
+    <a href="#home">Home</a><a href="#teori">Teori</a><a href="#data">Data</a><a href="#hasil">Hasil uji</a><a href="#demo">Demo</a>
+  </nav>
+  <button id="mulai" type="button">Presentasi</button>
+</header>
+
+<main>
+<section id="home">
+  <div class="band plum hero">
+    <div>
+      <h1>Memeriksa Jawaban Kiri–Kanan Vision-Language Model</h1>
+      <p>Bisakah posisi objek dari detektor membuat jawaban Qwen2.5-VL lebih akurat?</p>
+      <p class="aksi"><a class="tombol" href="#demo">Coba demo</a><a class="tombol polos" href="#hasil">Lihat hasil uji</a></p>
+    </div>
+    <figure id="fotoHero"></figure>
+  </div>
+  <div class="band">
+    <h2>Latar belakang</h2>
+    <p class="kunci"><b>Kata kunci:</b> VLM, relasi spasial, kiri/kanan, pemeriksaan fakta</p>
+    <div class="lebar">
+      <ul class="besar">
+        <li>Vision-Language Model (VLM) dapat menjawab pertanyaan tentang isi gambar.</li>
+        <li>Namun, jawabannya tentang posisi (kiri atau kanan) tidak selalu benar.</li>
+        <li>Posisi objek dapat diukur dari gambar dengan object detector.</li>
+        <li>Idenya, detektor dipakai sebagai pemeriksa fakta untuk jawaban VLM.</li>
+      </ul>
+      <div>
+        <div class="kartu oranye"><b id="angkaQwen"></b>Akurasi Qwen2.5-VL-3B pada 100 pertanyaan kiri/kanan</div>
+        <p class="kecil">Apakah hasilnya bisa lebih baik jika jawabannya diperiksa?</p>
+      </div>
+    </div>
+  </div>
+  <div class="band putih">
+    <h2>Istilah penting</h2>
+    <div class="geser"><table>
+      <thead><tr><th>Istilah</th><th>Arti sederhana</th></tr></thead>
+      <tbody>
+        <tr><th>VLM</th><td>AI yang membaca gambar dan menjawab dalam bentuk teks</td></tr>
+        <tr><th>GQA</th><td>Dataset pertanyaan tentang gambar, lengkap dengan kotak objek</td></tr>
+        <tr><th>Bounding box</th><td>Kotak yang digambar di sekeliling objek</td></tr>
+        <tr><th>Grounding DINO</th><td>Detektor yang mencari objek dari namanya</td></tr>
+        <tr><th>IoU</th><td>Seberapa besar dua kotak saling tumpang tindih (0 = tidak sama sekali, 1 = sama persis)</td></tr>
+        <tr><th>Akurasi</th><td>Bagian jawaban yang benar</td></tr>
+        <tr><th>Cakupan</th><td>Bagian pertanyaan yang dijawab sistem</td></tr>
+        <tr><th>ACCEPT / CORRECT / ABSTAIN</th><td>Jawaban dipertahankan / diganti / tidak ada keputusan</td></tr>
+      </tbody></table></div>
+  </div>
+  <div class="band">
+    <h2>Ide dalam 3 langkah</h2>
+    <ol class="tiga">
+      <li><h3>Tanya Qwen</h3>Qwen2.5-VL-3B menjawab pertanyaan dengan satu kata: left atau right.</li>
+      <li><h3>Cari objeknya</h3>Grounding DINO mencari kedua objek. Titik tengah kedua kotaknya lalu dibandingkan.</li>
+      <li><h3>Putuskan</h3>Jika kedua hasil sama, jawaban diterima. Jika berbeda, dikoreksi. Jika tidak yakin, abstain.</li>
+    </ol>
+  </div>
+</section>
+
+<section id="teori" hidden>
+  <div class="band">
+    <h1>Teori</h1>
+    <h2>Qwen2.5-VL: menjawab pertanyaan dari gambar</h2>
+    <div class="dua">
+      <p>VLM menggabungkan pengolah gambar dan model bahasa. Pada Qwen2.5-VL, <b>vision encoder</b> berbasis Vision Transformer memecah gambar menjadi patch 14 × 14 piksel dan mengubahnya menjadi vektor fitur.</p>
+      <p>Setiap 2 × 2 patch yang bersebelahan digabung menjadi satu token visual. Token ini masuk bersama token teks ke <b>decoder Qwen2.5</b>, yang menghasilkan jawaban. Pada proyek ini model hanya menjawab satu kata, sehingga bukti posisinya dicari dengan detektor terpisah.</p>
+    </div>
+    <ol class="alur"><li><b>Gambar</b>dipecah menjadi patch</li><li><b>Vision encoder</b>patch menjadi fitur</li><li><b>Merger</b>2 × 2 patch menjadi 1 token</li><li><b>Decoder bahasa</b>token gambar + teks</li><li><b>Jawaban</b>"left" atau "right"</li></ol>
+  </div>
+  <div class="band putih">
+    <h2>Grounding DINO: mencari objek dari namanya</h2>
+    <div class="dua">
+      <p>Detektor biasa hanya mengenali kelas yang ada saat training. Grounding DINO menerima <b>teks bebas</b>, misalnya "motorcycle", lalu mencari objek yang cocok. Karena itu detektor ini bisa dicoba pada berbagai nama objek dari pertanyaan GQA.</p>
+      <p>Fitur gambar dan fitur teks digabung melalui cross-attention. Fitur gambar yang paling sesuai dengan teks dipilih sebagai query, lalu decoder mengubahnya menjadi kotak dan skor. Proyek ini memakai kotak dengan skor tertinggi, minimal 0,30.</p>
+    </div>
+    <ol class="alur"><li><b>Backbone</b>Swin-T untuk gambar, BERT untuk teks</li><li><b>Feature enhancer</b>fitur gambar dan teks saling bertukar informasi</li><li><b>Query selection</b>pilih area yang cocok dengan teks</li><li><b>Decoder</b>perbaiki posisi kotak</li><li><b>Keluaran</b>kotak + skor</li></ol>
+  </div>
+  <div class="band">
+    <h2>Cara sistem memutuskan</h2>
+    <p class="kunci"><b>Kata kunci:</b> titik tengah kotak, IoU, nilai batas, bukti</p>
+    <div class="geser"><table>
+      <thead><tr><th>Status</th><th>Artinya</th><th>Keputusan</th></tr></thead>
+      <tbody>
+        <tr><td>SUPPORTED</td><td>Posisi objek sesuai dengan jawaban Qwen</td><td><mark class="ACCEPT">ACCEPT</mark></td></tr>
+        <tr><td>NOT_SUPPORTED</td><td>Posisi objek berlawanan dengan jawaban Qwen</td><td><mark class="CORRECT">CORRECT</mark></td></tr>
+        <tr><td>INSUFFICIENT_EVIDENCE</td><td>Bukti tidak cukup</td><td><mark class="ABSTAIN">ABSTAIN</mark></td></tr>
+      </tbody></table></div>
+    <h3 class="jeda">Bukti tidak cukup jika:</h3>
+    <ul>
+      <li>ada objek yang tidak terdeteksi,</li>
+      <li>kedua kotak hampir sama (IoU di atas 0,80),</li>
+      <li>jarak titik tengah kotak kurang dari 2% lebar gambar.</li>
+    </ul>
+    <div class="rumus jeda">
+      <div><h3>Titik tengah</h3><code>cx = (x1 + x2) / 2</code></div>
+      <div><h3>Jarak relatif</h3><code>d = (cx_s − cx_o) / lebar gambar</code><p>Negatif berarti subjek di kiri, positif berarti di kanan.</p></div>
+      <div><h3>Intersection over Union</h3><code>IoU = luas irisan / luas gabungan</code></div>
+    </div>
+  </div>
+  <div class="band putih">
+    <h2>Referensi</h2>
+    <ul>
+      <li>Bai, S., dkk. (2025). <a href="https://arxiv.org/abs/2502.13923">Qwen2.5-VL Technical Report</a>. arXiv:2502.13923.</li>
+      <li>Liu, S., dkk. (2023). <a href="https://arxiv.org/abs/2303.05499">Grounding DINO: Marrying DINO with Grounded Pre-Training for Open-Set Object Detection</a>. arXiv:2303.05499.</li>
+      <li>Hudson, D. A., &amp; Manning, C. D. (2019). <a href="https://arxiv.org/abs/1902.09506">GQA: A New Dataset for Real-World Visual Reasoning and Compositional Question Answering</a>. CVPR 2019.</li>
+      <li>Krishna, R., dkk. (2017). <a href="https://arxiv.org/abs/1602.07332">Visual Genome: Connecting Language and Vision Using Crowdsourced Dense Image Annotations</a>. IJCV.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="data" hidden>
+  <div class="band">
+    <h1>Data: dataset GQA</h1>
+    <p class="kunci"><b>Kata kunci:</b> GQA, scene graph, validation balanced</p>
+    <div class="lebar">
+      <div><h3>Jenis pertanyaan pada GQA validation balanced</h3><div id="jenis"></div><p class="kecil">Pertanyaan tentang relasi adalah kelompok terbesar.</p></div>
+      <div>
+        <div class="kartu plumk"><b>132.062</b>pertanyaan</div>
+        <div class="kartu pink"><b>10.696</b>gambar</div>
+      </div>
+    </div>
+    <ul class="jeda">
+      <li>Pertanyaan yang dipakai hanya yang berbentuk "Is the X to the left or to the right of the Y?".</li>
+      <li>Ada 1.212 pertanyaan yang cocok. Dari jumlah itu dipilih 100: 50 "left" dan 50 "right", satu per gambar.</li>
+      <li>Setiap gambar memiliki scene graph yang berisi objek, bounding box, dan relasinya.</li>
+    </ul>
+  </div>
+  <div class="band putih">
+    <h2>Contoh pertanyaan</h2>
+    <p class="kunci"><b>Kata kunci:</b> bounding box, subjek, objek, ground truth</p>
+    <p>Kotak merah adalah subjek (X) dan kotak biru adalah objek (Y), keduanya dari ground truth GQA. Pertanyaan yang butuh penalaran tambahan, misalnya "the man wearing trousers", tidak dipakai.</p>
+    <div class="galeri" id="contohData"></div>
+  </div>
+</section>
+
+<section id="hasil" hidden>
+  <div class="band">
+    <h1>Hasil utama</h1>
+    <p class="kunci"><b>Kata kunci:</b> akurasi, cakupan, baseline</p>
+    <div class="lebar">
+      <div><h3>Akurasi (%)</h3><div id="akurasi"></div></div>
+      <div id="kartuUtama"></div>
+    </div>
+    <h3 class="jeda">Keputusan sistem</h3>
+    <div id="keputusan"></div>
+  </div>
+  <div class="band putih">
+    <h2>Apa yang berubah setelah diperiksa?</h2>
+    <p class="kunci"><b>Kata kunci:</b> koreksi, selisih bersih, abstain</p>
+    <div class="enam" id="perubahan"></div>
+    <p id="ketPerubahan"></p>
+  </div>
+  <div class="band">
+    <h2>Kualitas detektor menentukan hasil</h2>
+    <p class="kunci"><b>Kata kunci:</b> kualitas deteksi, IoU ≥ 0,5, bias kiri</p>
+    <div class="dua">
+      <div><div class="kartu plumk" id="kartuKotak"></div><div id="tabelDeteksi"></div></div>
+      <ul class="besar" id="temuanDeteksi"></ul>
+    </div>
+  </div>
+  <div class="band putih">
+    <h2>Contoh setiap keputusan</h2>
+    <p>Klik gambar untuk melihat perhitungannya.</p>
+    <div class="galeri" id="contohKeputusan"></div>
+    <h3 class="jeda">Koreksi yang salah</h3>
+    <p>Pada gambar berikut Qwen sudah benar, tetapi sistem mengubah jawabannya karena kotak deteksi meleset.</p>
+    <div class="galeri" id="contohRusak"></div>
+  </div>
+  <div class="band">
+    <h2>Keterbatasan dan langkah berikutnya</h2>
+    <div class="dua">
+      <div><h3 class="to">Keterbatasan</h3><ul>
+        <li>Hanya menguji kiri dan kanan. Relasi seperti "behind" membutuhkan informasi kedalaman.</li>
+        <li>Hasil bergantung pada ketepatan Grounding DINO dalam menemukan objek.</li>
+        <li>Hanya 100 pertanyaan.</li>
+        <li>Nilai batas ditentukan sekali dan tidak dioptimalkan.</li></ul></div>
+      <div><h3 class="tp">Langkah berikutnya</h3><ul>
+        <li>Memakai detektor yang lebih akurat.</li>
+        <li>Menguji lebih banyak data dan VLM lain.</li>
+        <li>Mengoreksi hanya jika skor deteksinya tinggi.</li>
+        <li>Mengatur nilai batas pada data validasi terpisah.</li></ul></div>
+    </div>
+  </div>
+  <div class="band plum">
+    <h2>Kesimpulan</h2>
+    <div class="simpul" id="kesimpulan"></div>
+  </div>
+</section>
+
+<section id="demo" hidden>
+  <div class="band">
+    <h1>Demo verifikasi</h1>
+    <p>Pilih gambar, lalu ikuti tahapnya. Jawaban Qwen dan kotak Grounding DINO diambil dari hasil uji yang sudah disimpan. Perhitungan verifikasinya berjalan langsung di halaman ini.</p>
+    <div class="demo">
+      <div><figure id="foto"></figure>
+        <p class="langkahNav"><button type="button" id="mundur" class="polos">Sebelumnya</button><button type="button" id="maju">Tahap berikutnya</button></p></div>
+      <div>
+        <p class="tanya" id="tanya"></p>
+        <ol id="langkah" aria-live="polite"></ol>
+      </div>
+    </div>
+  </div>
+  <div class="band putih">
+    <h2>Pilih gambar</h2>
+    <p class="saringan">
+      <label for="fKeputusan">Keputusan <select id="fKeputusan"><option value="">Semua</option><option>ACCEPT</option><option>CORRECT</option><option>ABSTAIN</option></select></label>
+      <label for="fBenar">Jawaban akhir <select id="fBenar"><option value="">Semua</option><option value="1">Benar</option><option value="0">Salah</option></select></label>
+      <span id="jumlah"></span>
+    </p>
+    <div class="galeri kecilan" id="pilihan"></div>
+  </div>
+  <div class="band">
+    <h2>Ubah nilai batas</h2>
+    <p>Geser untuk melihat pengaruhnya pada 100 data. Hasil resmi tetap memakai 0,02 dan 0,80, karena memilih batas terbaik pada data uji yang sama akan membuat hasilnya bias.</p>
+    <div class="batas">
+      <label for="bJarak">Jarak minimum <output id="oJarak"></output><input id="bJarak" type="range" min="0" max="0.3" step="0.01"></label>
+      <label for="bIou">IoU maksimum <output id="oIou"></output><input id="bIou" type="range" min="0" max="1" step="0.05"></label>
+      <p id="hasilBatas" aria-live="polite"></p>
+      <button type="button" id="reset">Kembali ke nilai awal</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="band">Dina Al Fatihah Nur Fauziah, 251012000067. S-2 Magister Teknik Informatika Universitas Pamulang. Data dan gambar: GQA dan Visual Genome (CC BY 4.0), dengan kotak penanda tambahan.</footer>
+
+<dialog id="dek" aria-label="Presentasi">
+  <div id="slide" lang="en"></div>
+  <p class="kendali"><button type="button" id="sMundur" class="polos" aria-label="Slide sebelumnya">←</button><span id="nomor"></span><button type="button" id="sMaju" class="polos" aria-label="Slide berikutnya">→</button><button type="button" id="sPenuh" class="polos">Layar penuh</button><button type="button" id="sTutup" class="polos">Tutup</button></p>
+</dialog>
+
+<script src="js/data.js"></script>
+<script src="js/logika.js"></script>
+<script src="js/app.js"></script>
+<script src="js/slide.js"></script>
+</body>
+</html>
