@@ -6,7 +6,7 @@ UAS Computer Vision
 
 Website hasil proyek: jawaban kiri/kanan dari Qwen2.5-VL-3B diperiksa memakai posisi objek dari Grounding DINO.
 
-**Website:** https://dinaalnf.github.io/spatial-verification-vlm/
+**Website:** https://dinaalnf.github.io/verifikasi-relasi-spasial-vlm/
 
 ## Struktur
 
